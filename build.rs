@@ -1,9 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const SOURCE_ROOT: &str =
-    r"P:\TPDP + SoD Installers (with translation patch)\4.0\TPDP-Battle-Helper-CN-Fixed";
-
 /// Locate a folder that holds the original helper's `Config/` and `Resources/`
 /// (a copy the user owns). The public repository does not commit those files;
 /// local builds copy them in once and then work without the source folder.
@@ -14,7 +11,6 @@ fn find_source_root(manifest: &Path) -> Option<PathBuf> {
             candidates.push(PathBuf::from(p));
         }
     }
-    candidates.push(PathBuf::from(SOURCE_ROOT));
     candidates.push(manifest.join("assets-source"));
     if let Some(parent) = manifest.parent() {
         candidates.push(parent.join("TPDP-Battle-Helper-CN-Fixed"));
@@ -53,7 +49,7 @@ fn main() {
     let allowed_config = ["AppSettings.toml", "Puppets.xml", "Skills.xml"];
     let allowed_ui = ["background_blue.png", "map_unknown.png"];
 
-    let mut copied: Vec<(String, String)> = Vec::new();
+    let mut copied: Vec<String> = Vec::new();
 
     if let Some(ref src_root) = source {
         for (rel_src, rel_dst, _prefix) in dirs {
@@ -92,7 +88,7 @@ fn main() {
                 let dst = dst_dir.join(&name);
                 fs::copy(&p, &dst)
                     .unwrap_or_else(|e| panic!("copy {} -> {} failed: {}", p.display(), dst.display(), e));
-                copied.push((p.to_string_lossy().to_string(), format!("{}/{}", rel_dst, name)));
+                copied.push(format!("{}/{}", rel_dst, name));
             }
         }
     } else if local_assets_present(&manifest) {
@@ -111,17 +107,22 @@ fn main() {
         return;
     }
 
-    // Write CREDITS.md with every original file that was brought into the project.
+    // Write CREDITS.md listing the original-helper files brought in for a
+    // local build. Only relative paths are recorded: absolute paths differ
+    // between machines and must not leak into the public repository.
     let mut credits = String::new();
     credits.push_str(
-        "This build contains the original game's own files, for the private use of the person who owns the game, on their own computer. It must not be shared or published.\n\n",
+        "本文件由 `build.rs` 在本地构建时生成，列出从原版 `TPDP Battle Helper (CN-Fixed)` 复制的素材。\n\n",
+    );
+    credits.push_str(
+        "这些文件不在公开仓库中，版权归其各自权利人所有；公开仓库只包含本重制版自写的代码与文档。\n\n",
     );
     credits.push_str("# Credits / 来源说明\n\n");
     credits.push_str(
-        "下面这些文件来自原版 `TPDP Battle Helper (CN-Fixed)` 安装目录，仅复制到本项目中供所有者在本机私用：\n\n",
+        "下列文件在本地构建时从原版 `TPDP Battle Helper (CN-Fixed)` 目录的对应相对路径复制而来（不提交到公开仓库）：\n\n",
     );
-    for (src, dst) in &copied {
-        credits.push_str(&format!("- `{}`  \n  ← `{}`\n", dst, src));
+    for dst in &copied {
+        credits.push_str(&format!("- `{}`\n", dst));
     }
     credits.push_str(
         "\n中文字体使用 Windows 系统自带的 `C:\\Windows\\Fonts\\simhei.ttf`（黑体），没有复制进项目。\n\n",

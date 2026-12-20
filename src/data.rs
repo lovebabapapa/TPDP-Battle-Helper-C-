@@ -1679,8 +1679,8 @@ mod tests {
         assert_eq!(s.adjust(SettingField::GapRight, 999), GAP_LIMIT);
         assert_eq!(s.adjust(SettingField::IndentTop, -5), 0);
         s.compact_auto = false;
-        s.game_dir = "P:\\测试 游戏\\TPDP 4.0".to_string();
-        s.game_exe = "P:\\测试 游戏\\TPDP 4.0\\SoD-Extended-CN-Final.exe".to_string();
+        s.game_dir = "D:\\Games\\TPDP 4.0".to_string();
+        s.game_exe = "D:\\Games\\TPDP 4.0\\SoD-Extended-CN-Final.exe".to_string();
         s.save(&path).expect("save user settings");
 
         let loaded = UserSettings::load(&path);

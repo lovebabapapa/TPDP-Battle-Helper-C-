@@ -1,5 +1,3 @@
-This build contains the original game's own files, for the private use of the person who owns the game, on their own computer. It must not be shared or published.
-
 # TPDP 战斗助手 · 中文重制版
 
 《幻想人形演舞 -梦之碎片- / Touhou Puppet Dance Performance: Shard of Dreams》战斗辅助工具的中文重制版。
@@ -126,7 +124,7 @@ cargo test             # 单元测试 + --self-test / 页面截图冒烟测试
 - [`scripts/prepare-assets.ps1`](scripts/prepare-assets.ps1)：从本地原版目录复制素材的准备脚本（纯 ASCII，Windows PowerShell）。
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：Windows 持续集成构建与测试。
 - `src/main.rs`：界面、交互、自检/截图流程；`src/win.rs`：Win32 窗口与内存；`src/data.rs`：属性表、XML 数据与配置解析；`src/game.rs`：状态读取/页面规则/贴靠几何；`src/ui.rs`：侧栏与绘制。
-- 原始项目与汉化说明见原版目录 `README.md`；本重制版仅用于原版所有者在本机私用。
+- 原始项目与汉化说明见原版目录 `README.md`；原版素材的版权归其各自权利人所有，本重制版不包含这些素材。
 
 ## 开源与贡献
 

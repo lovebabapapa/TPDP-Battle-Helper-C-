@@ -10,15 +10,9 @@ if (-not $Dest) {
 }
 
 if (-not $Source) {
-    $candidates = @(
-        "P:\TPDP + SoD Installers (with translation patch)\4.0\TPDP-Battle-Helper-CN-Fixed",
-        (Join-Path $Dest "assets-source")
-    )
-    foreach ($candidate in $candidates) {
-        if (Test-Path (Join-Path $candidate "Config\Puppets.xml")) {
-            $Source = $candidate
-            break
-        }
+    $candidate = Join-Path $Dest "assets-source"
+    if (Test-Path (Join-Path $candidate "Config\Puppets.xml")) {
+        $Source = $candidate
     }
 }
 

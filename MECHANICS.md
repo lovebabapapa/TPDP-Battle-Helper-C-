@@ -154,6 +154,37 @@
 - **托管 DLL**：`managed_members_list` 重新确认 20 类型 / 122 方法 / 118 个 IL 体 / 226 字段（`ev_08fd555815cd098a3f95fdb68e80aed68df7dd43e78d2480c864eb16f478d0ab`）；`managed_ilspy_decompile` 重新全量反编译 2,562 行（`ev_faba67cb77ec539644522c3b6f7d6eeec73625d67a56311eaa774b2b129c4091` 第 0–1999 行、`ev_3eed27b4cce1871db4fe149c3187fdfaa669580e2c37dfc4e5d36499772e0526` 第 2000–2561 行），并逐类型重读 `PageBattleMain` 683 行（`ev_00b0a974d5b4cbc24730065055a9384a84c4d2bd4231285cf02447541729578c`）、`PageBattleMove` 576 行（`ev_74ad3e6b4d45cf037bfac48da26aa3bd53c8d68a84053edd7a6fbc514f7bdcd6`）。方法地址仍为 §0.1 的 RVA / VA（VA = `0x400000 + RVA`）。
 - **本轮改入构建的规则（`PageBattleMove.Loop` RVA `0x44EC` / VA `0x4044EC`）**：原版调用 `SetPlayerSkills`（RVA `0x4F6C` / VA `0x404F6C`）的门控是 `(num8 | flag5) & flag3 & flag2`，其中 `flag3 = id1!=0 && id2!=0 && id3!=0 && id4!=0`，`flag2` 只要求**敌方人形** `PuppetEntity.FindPuppet` 非空；它不要求我方人形有效。`PageBattleMain` / `PageBattleMove` 的左右面板各自独立更新（我方无效只跳过左栏属性/弱点/能力值，敌方无效只跳过右栏）。重制版 `ui.rs::draw_battle_sidebar` 之前只要本侧 `puppet == None` 就提前 `return`，会在我方暂时无效时把左栏技能 1/3 也一起隐藏；现已改为：本侧有效人形才绘制属性/弱点/能力值（`BattleMain` 能力值），`BattleMove` 的四个技能图标与倍率说明独立于本侧人形、始终按 `data::skill_multipliers_if_valid`（仅依赖四技能全非零 + 敌方有效）的缓存绘制，与 `SetPlayerSkills(puppetEntity2, ...)` 只传敌方人形一致。
 
+### 0.5 本轮 Deep 复核（重新打开 exe/DLL、逐函数读取并核对构建）
+
+- 用 `core_target_open` 重新打开主程序 `TPDP Battle Helper.exe`（target `t_cc53a30364a8`，sha256 `cc53a303...`）与 `TPDP Battle Helper.dll`（target `t_86ef9e85a885`，sha256 `86ef9e85...`）。
+- **exe 原生字符串与引用**：`native_strings_find` 正则 `TPDP|Battle|Helper|hostfxr|battle_flag|AppSettings|windowName|MainWindow|ElementalType|Skill|Puppet|Settings|offset|refresh|titlebar|aspect|map_id|context_menu|error|fail|warning` 命中 **54** 条（`ev_8c6ed93f946dd39e08d733c8268d75d5bd1d887a30cccc44aea21131750219e9`）。其中 `TPDP Battle Helper.dll` 位于 `.data` VA `0x140024180`，引用来自 `0x14000f378`（`sub_14000f350`）；`hostfxr.dll` 位于 `.rdata` VA `0x14001d0d0`，引用来自 `sub_140001140`（`0x14000127c`）、`sub_14000e3a0`（`0x14000e876` / `0x14000ea7a`）、`sub_14000ec60`（`0x14000ecbd` / `0x14000f029`）、`sub_14000f6b0`（`0x14000faa4`）；`hostfxr_main` `0x14001d0c0`、`hostfxr_main_startupinfo` `0x14001d0a0`、`hostfxr_main_bundle_startupinfo` `0x14001d060`、`hostfxr_set_error_writer` `0x14001d080` 均引用自 `sub_14000f6b0`；其余是 apphost 诊断/环境变量/PE 导入与版本资源文本，没有 `battle_flag`、`AppSettings.toml` 或面板数值。
+- **顺着引用用 `native_function_pseudocode` 读取 exe 原生函数（Deep/Ghidra，全部等待返回）**：
+  - `FUN_14000f350`（`0x14000f350`，135 行，`ev_c3ade98785076edb8e3de9186f507b4f0792fb8111e58949d8a28796debd20e8`）：用 `MultiByteToWideChar(0xfde9, ...)` 把 `TPDP Battle Helper.dll` 转为 UTF-16，并比较两段 32 字符常量 `c3ab8ff13720e8ad9047dd39466b3c89` / `74e592c2fa383d4a3960714caef0c4f2` 判断 apphost 是否绑定托管 DLL；无游戏逻辑。
+  - `FUN_140001140`（`0x140001140`，85 行，`ev_f1223e7a10666c8b5536481bd06c56c169d3a2bae7ca1c58d5908cf74e1d7529`）：解析 `hostfxr.dll` 路径并调用 `FUN_14000be70` 加载；失败码 `0x80008082` / `0x80008083`。
+  - `FUN_14000f6b0`（`0x14000f6b0`，432 行，`ev_4d1a0a38533ac390abfc0274548699ca6df6979fe89a3ca2ebd5ab5042f65583`）：apphost 主加载；解析自身路径、调用 `FUN_14000f350` / `FUN_140001140`，再用 `GetProcAddress` 转发 `hostfxr_main_startupinfo` / `hostfxr_main` / `hostfxr_main_bundle_startupinfo`。
+  - `FUN_14000ec60`（`0x14000ec60`，283 行，`ev_5395e0022f4085f625eb1703f4f2742599f28e02c676f0975d370880ad65a065`）：从环境变量、注册表、默认安装位置查找 `hostfxr.dll`。
+  - `FUN_14000e3a0`（`0x14000e3a0`，239 行，`ev_d4c6b0b79b9ec2327425816ef290676187f8b1a10e0062c6e72a9aab5ffa722b`）：在 fx resolver 目录挑选最新版本子目录并解析 `hostfxr.dll`。
+  - 结论：exe 原生层只有 .NET apphost 启动链，没有窗口匹配、内存读取或面板规则；真实值、公式和规则全部在托管 DLL 的 IL 中。
+- **托管 DLL**：`native_strings_find` 对名称/设置/消息正则返回 0 条（`ev_e6995a4678adbb7dbb97e934a56ca3d2db3af2cc0b9d99bc19fe865ff345028a`，数据段限制；托管字符串在 `.text` 的 `#US/#Strings` 堆）；`native_function_pseudocode` 对入口 `0x410A82` 给出 `_CorExeMain()`（`ev_472372bcb00ec72204ea6106a10cdc31021207d89866a811717c0fc83b6b9169`）。`managed_members_list` 确认 **20 类型 / 122 方法 / 118 个 IL 体 / 226 字段**（`ev_aab316e707d399fde4f4836756aa10574397c74ed0323679a528e5c8d66754d4`）；`managed_ilspy_decompile` 全量反编译 **2,562 行**（`ev_2c27d7d8ec017dfb5fcff7647f344f2543b248e068189261053158d3d693bdfd`），并逐类型重读 `PageBattleMain` **683 行**（`ev_38e60438ef773484b146fe2af16e6b83ce688d77941fc46a3748c8d3c477073b`）、`PageBattleMove` **576 行**（`ev_cced5b72a77a4dc94c772c4bb8c8ed7a216acadb09efbb0b4ec9673e40c26718`）、`PageOverworld` **123 行**（`ev_bcfe036429828034969be3a6e2a784bd12e20b1a73af58ad722567e19386a437`）。方法地址仍为 §0.1 的 RVA / VA（VA = `0x400000 + RVA`）。
+- **逐条核对并落实的数值 / 公式 / 规则**：
+
+| 项 | 反编译得到的真实值/公式 | 原版方法地址（RVA / VA） | 构建中的使用位置 |
+|---|---|---|---|
+| 配置默认值 | `game_title` 3 项（`TPDP Shard of Dreams`、`TPDP v1.`、`幻想人形演舞 -梦之碎片-`）；`window_aspect_ratio = 16:9` → `1.7777777777777777`；`titlebar_height = 40`；`window_width_offset = 16`；`reposition_refresh_rate = 30`；`content_refresh_rate = 30` | `App.LoadSettings` `0x20B4` / `0x4020B4` | `data.rs::Settings::default/load` |
+| 6 个内存地址默认值 | `0x93C0DF` / `0x93C164` / `0x9969BC` / `0xC59FDB` / `0xC5A510` / `0xC59FED`（十进制 `9683167` / `9683300` / `10054076` / `12951515` / `12952848` / `12951533`） | `GameHook..cctor` `0x2530` / `0x402530`；`App.LoadSettings` `0x20B4` | `data.rs::Settings::default/load` |
+| 刷新节流 | `(double)(1000 / App.*_REFRESH_RATE)`，C# long 整数除法；30 Hz → `1000 / 30 = 33 ms`（非 33.333 ms），`LastTime = now - now % interval` | `MainWindow.Reposition` `0x25F0`；`PageOverworld/PageBattleMain/PageBattleMove.Loop` `0x5628` / `0x2898` / `0x44EC` | `data.rs::refresh_interval_secs`；`main.rs::update` |
+| 窗口匹配 | `MainWindowTitle.IndexOf(configured_title) == 0`（前缀匹配）；`OpenProcess(1040u, true, pid)`；`ReadAddress` 读小端字节，`startAdress + address` 截断 32 位；`FindGameBounds` 宽 `right-left`、高 `bottom-top` | `GameHook.Init` `0x232C`；`FindGameBounds` `0x2470`；`ReadAddress` `0x24DC` | `win.rs::likely_game_title/open_process/get_window_rect`；`game.rs::read_real` |
+| 页面规则 | `battle_flag != 0 && context_menu != 2` → 战斗；`battle_flag != 0 && context_menu == 2` → 技能；否则野外。真正切页时 `LastRepositionTime = 0.0`（下一帧立即重新贴靠） | `MainWindow.ScreenTransition` `0x2704` / `0x402704` | `game.rs::GameSnapshot::page`；**本轮改入**：`main.rs::tick_content_now` 在自动切页时重置 `self.last_reposition = 0.0` |
+| 贴靠几何 | `content_h = max(game_h - 40, 0)`；`overlay_w = (int)(content_h * 16/9)`；`side = max((overlay_w - game_w) / 2, 0)`；`helper = (game_x - side, game_y, overlay_w, game_h)`；`page.w = max(overlay_w - 16, 0)`；`page.h = main_left.h = main_right.h = content_h`；`main_left.w = main_right.w = side` | `MainWindow.Reposition` `0x25F0` / `0x4025F0` | `game.rs::compute_content_height / compute_overlay_rect / compute_side / compute_page_width`；`main.rs::draw_docked`（960×760 → 720 / 1280 / 160 / 1264） |
+| 17 属性相克 | 17 个属性 id 0–16；单属性倍率 `2.0 / 0.5 / 0.0 / 1.0`（弱/抵抗/免疫/普通，按弱→抵抗→免疫顺序判断）；双属性倍率 = 两个单属性倍率相乘（可得到 `0, 0.25, 0.5, 1, 2, 4`） | `ElementalType.Init` `0x58AC`；`AttackMultiplierAgainst` `0x5FF4` / `0x6054` | `data.rs::Element::weak_to/resistant_to/immune_to/attack_multiplier_against` |
+| 弱点分类 | 超弱 = 双属性 `WeakTo` 交集；弱 = 排除对方弱/抵抗后的并集（不排除免疫）；抵抗 = 排除对方弱/抵抗后的并集；强抵抗 = 双属性 `ResistantTo` 交集；免疫 = 双属性 `ImmuneTo` 并集去重；全部按 `Id` 升序 | `StyleDexEntry.IsSuperWeakTo/IsWeakTo/IsResistantTo/IsSuperResistantTo/IsImmuneTo` `0x6CC0` / `0x6D30` / `0x6E20` / `0x6F10` / `0x6F80`；`ElementalTypeComparer.Compare` `0x6FF0` | `data.rs::StyleEntry::super_weak_to/weak_to/resistant_to/super_resistant_to/immune_to` |
+| 能力值条 | 归一化分母 `HP 250 / FAtk 165 / FDef 205 / SAtk 165 / SDef 205 / Spd 205`，`n = value / denom` 不 clamp；条宽 `0.5w * n`、高 `0.02h`、`Margin.Left = 0.45w`；颜色 `R=(byte)(255*(1-n))`、`G=(byte)(255*n)`、`B=(byte)(64*n)`（.NET unchecked，向零截断取低 8 位）；标签 bottom margin 从 `0.015h` 起每排 `+0.035h`（HP 最高 `0.19h`），条比同排标签再低 `0.005h` | `PageBattleMain.SetPlayerBaseStats` `0x322C` / `0x40322C`；`SetEnemyBaseStats` `0x397C` / `0x40397C` | `data.rs::STAT_DENOM_* / stat_normalised / stat_bar_rgb`；`ui.rs::draw_battle_sidebar` |
+| 技能倍率图标 | 4 个技能 id 全非零且敌方人形有效才调用 `SetPlayerSkills`（门控 `(skillChanged\|\|enemyChanged) && skillsValid && enemyValid`），否则保留上一帧图标；倍率仅对 `FOCUS/SPREAD` 计算；`ReplaceEffectivenessImage` 对 `0/0.25/0.5/1/2/4` 精确相等匹配，其余 `blank`；图标宽 `0.8w`、高宽比 `0.5`、上排 bottom `0.23h`、下排 bottom `0.055h`；左栏技能 1/3 贴游戏侧右对齐（`x+0.2w`）、右栏 2/4 左对齐（`x`） | `PageBattleMove.Loop` `0x44EC`；`ReadU16` `0x47F8`；`SetPlayerSkills` `0x4F6C` / `0x404F6C`；`ReplaceEffectivenessImage` `0x51F8` / `0x4051F8` | `data.rs::skill_multipliers_if_valid / skill_multiplier / multiplier_icon_key / multiplier_label`；`main.rs::refresh_display_cache`；`ui.rs::draw_battle_sidebar` |
+| 野外地图 | 地图编号十进制补零到 3 位；文件 `Content/Map/Map{text}.png`，不存在时 `Resources/UI/map_unknown.png`；缩略图宽 `0.85w`、top margin `0.02h` | `PageOverworld.Loop` `0x5628`；`SetMinimapImage` `0x56E8` / `0x4056E8` | `data.rs::map_id_text`；`ui.rs::draw_minimap` |
+| 侧栏控件比例 | 属性图标宽 `0.6w`、top `0.02h`（type1）/ `0.1h`（type2）、贴游戏侧 margin `0.1w`；弱点面板 top `0.2h`；弱点图标宽 `0.25w`、左 margin `0.05w`、面板/标签横向 margin `0.04w`；能力值标签宽 `0.4w`、左 margin `0.05w` | `SetPlayerTypes/SetEnemyTypes` `0x2ADC`/`0x2C60`/`0x481C`/`0x49A0`；`SetPlayerWeaknesses/SetEnemyWeaknesses` `0x2DE4`/`0x2F50`/`0x4B24`/`0x4C90`；`PopulateResistanceImages` `0x30BC`/`0x4DFC` | `ui.rs::draw_battle_sidebar` |
+
+- **本轮构建改动**：把 `MainWindow.ScreenTransition`（RVA `0x2704`）在真正切换页面时执行的 `LastRepositionTime = 0.0` 落实到重制版自动切页路径（`main.rs::tick_content_now` 的演示与真实目标两个分支），页面切换后的下一次更新立即重新贴靠，而不是等 33 ms 节流。其余数值/公式/规则经本轮重新反编译逐项核对已与构建一致。
+
 ---
 
 ## 1. 配置（`Config/AppSettings.toml`）与启动逻辑
@@ -227,7 +258,7 @@ interval_ms = (double)(1000 / App.*_REFRESH_RATE)   // C# long 整数除法
 | `battle_flag != 0 && battle_context_menu != 2` | 战斗 | `PageBattleMain` | 双方属性图标、弱点/抗性/免疫分类、能力值条 |
 | `battle_flag != 0 && battle_context_menu == 2` | 技能 | `PageBattleMove` | 双方属性/弱点分类 + 4 个技能倍率图标 |
 
-原版实现细节：只有当 `page` 的运行时类型不是目标页面时才替换 `frame.Content`、重置 `LastRepositionTime = 0`、把目标页面 `Active = true` 并返回 `true`；已经在目标页面时返回 `false`。各页面 `Loop` 的节流间隔是 `(double)(1000 / CONTENT_REFRESH_RATE)`（30 Hz → 33 ms，RVA 见 §0.1）。
+原版实现细节：只有当 `page` 的运行时类型不是目标页面时才替换 `frame.Content`、重置 `LastRepositionTime = 0`、把目标页面 `Active = true` 并返回 `true`；已经在目标页面时返回 `false`。各页面 `Loop` 的节流间隔是 `(double)(1000 / CONTENT_REFRESH_RATE)`（30 Hz → 33 ms，RVA 见 §0.1）。重制版 `main.rs::tick_content_now` 在自动切页时同步重置 `last_reposition = 0.0`，使下一次更新立即重新贴靠（本轮按 `ScreenTransition` RVA `0x2704` 落实）。
 
 来源：`MainWindow.ScreenTransition`（RVA `0x2704`，`ev_8ac789b4...`）；重制版 `game::GameSnapshot::page()` 与之一致（`app/src/game.rs`，有单元测试 `page_rules_match_screen_transition`）。
 
@@ -502,7 +533,7 @@ B = (byte)(64.0 * n)
 | 项 | 值 | 说明 |
 |---|---|---|
 | 游戏主程序候选（优先级顺序） | `SoD-Extended-CN-Final.exe`、`sod_extended.exe`、`幻想人形演舞-ユメノカケラ-.exe`、`TPDP Shard of Dreams.exe`、`Shard of Dreams.exe`、`幻想人形演舞-梦之碎片-.exe` | 前两项对应原版 CN-Fixed README 声明支持的两个汉化构建；大小写不敏感；`game::GAME_EXE_CANDIDATES` |
-| 目录识别规则 | 所选目录内先精确匹配候选名；否则取名称含 `sod` / `tpdp` / `shard` / `幻想人形演舞` / `ユメノカケラ` / `梦之碎片` 的 `.exe`，排除 `helper` / `updater` / `アップデーター` / `unins` / `arcpatch` / `setup` / `install` / `crash` / `dxgi`；仍找不到则向下扫描最多 2 层子目录（跳过 `helper`/`save`/`dat`/`content`/`resources`/`config` 与隐藏目录） | `game::resolve_game_exe`。实测目录 `P:\TPDP + SoD Installers (with translation patch)\4.0` 下同时存在 `SoD-Extended-CN-Final.exe` 与 `幻想人形演舞-ユメノカケラ-.exe`，优先选中前者 |
+| 目录识别规则 | 所选目录内先精确匹配候选名；否则取名称含 `sod` / `tpdp` / `shard` / `幻想人形演舞` / `ユメノカケラ` / `梦之碎片` 的 `.exe`，排除 `helper` / `updater` / `アップデーター` / `unins` / `arcpatch` / `setup` / `install` / `crash` / `dxgi`；仍找不到则向下扫描最多 2 层子目录（跳过 `helper`/`save`/`dat`/`content`/`resources`/`config` 与隐藏目录） | `game::resolve_game_exe`。实测本地原版目录的 `4.0` 子目录下同时存在 `SoD-Extended-CN-Final.exe` 与 `幻想人形演舞-ユメノカケラ-.exe`，优先选中前者 |
 | 目录选择 | Windows 原生文件夹选择对话框 `SHBrowseForFolderW`（`BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX`，标题「请选择游戏所在目录（包含游戏主程序的文件夹）」） | `win::select_folder_dialog`；选择结果与主程序路径保存到 `Config/UserSettings.toml`（`game_dir` / `game_exe`） |
 | 启动方式 | `Command::new(game_exe).current_dir(game_dir).spawn()`（不附加游戏参数；`--self-test` 会用本程序 `--mock-game` 进程代替真实游戏） | `win::spawn_process`；不等待、不注入、不修改游戏 |
 | 等待窗口轮询 | 每 `0.25 s` 枚举一次可见顶层窗口（不含自身 PID）；超时 `45 s`；启动进程若在 `1.5 s` 后已退出，则优先绑定新出现的疑似游戏窗口，`2.5 s` 后也接受已在运行的疑似游戏窗口，`8 s` 仍无任何新窗口且无游戏窗口则报失败 | `main.rs::poll_pending_launch`；状态栏/启动区提示实时显示 PID 与已等待秒数 |
@@ -596,7 +627,7 @@ B = (byte)(64.0 * n)
   - `ev_04cccdd56265f83e2f8091f34b3f2c35c16b40a8019d0d4e9cd3dfafbcb6ecb5` — `PageBattleMove` 逐类型 ILSpy 576 行（`Loop` 全零门控、`SetPlayerSkills` 0.8w/0.23h/0.055h、`ReplaceEffectivenessImage` 精确相等映射）
   - `ev_b93ff376b201df4c4677f19dc06f6ed914de45db9a0f83244a169c27a8067623` — `PageBattleMain` 逐类型 ILSpy 683 行（类型图标 0.6w/0.1w/0.02h/0.1h、弱点面板 0.2h、图标 0.25w/0.05w、能力值分母与颜色、标签/条 margin 递增 0.035h）
   - `ev_c4e569735cbe6dd6ba71677e18bae245df6e4cdbb05ae1a730aa52838ba58f26` — `PageOverworld` 逐类型 ILSpy 123 行（0.85w、0.02h、补零 3 位、`Content/Map/Map{text}.png` 与 `map_unknown.png` 回退）
-  - 只读 XAML 证据：`P:\TPDP + SoD Installers (with translation patch)\TPDP_SoD_CN_Final\TPDP-Battle-Helper.CN-Fixed-src\TPDP Battle Helper\MainWindow.xaml`（仅 Frame）、`Views\PageBattleMain.xaml`（35–78 行能力值标签/条与对齐）、`Views\PageBattleMove.xaml`（35–38、55–57 行技能图标贴边对齐）、`Views\PageOverworld.xaml`（minimap/编号）
+  - 只读 XAML 证据：原版 CN-Fixed 源码树中的 `MainWindow.xaml`（仅 Frame）、`Views\PageBattleMain.xaml`（35–78 行能力值标签/条与对齐）、`Views\PageBattleMove.xaml`（35–38、55–57 行技能图标贴边对齐）、`Views\PageOverworld.xaml`（minimap/编号）
 - 本轮复核 `native_function_pseudocode` 对 DLL 托管方法 `0x40232C`（`GameHook.Init` RVA `0x232C`）仍报 `Ghidra could not disassemble code at this address`；托管逻辑仍以 ILSpy + 元数据 RVA/VA 为准。
 - 本轮（Deep 复核轮，重新打开 exe + DLL）证据：
   - exe `native_strings_find`：`ev_6d8f807c7a1b5be8986160ad7689e0c7d13359de97e9dfb5ebfd158c7233a536`（`battle_flag` 0）、`ev_39ec7bb2616aaf6e02e49acc458e41a6436b7eea26044ca19e9c1bb6fc070300`（`TPDP` 6，含 `0x140024180` 引用自 `0x14000f378`）、`ev_9ab86c50825682377fd3be4c4254a1c4914e9dd13600605643b6b1b879902be4`（`AppSettings` 0）、`ev_43fefebfac46318ec1321cdf1a71db6fcc5301630eccfaad62c2bb181b86064f`（`windowName` 0）、`ev_1a9bd239003acd3c6db4c3f63a699a1ea3096d2477fd233deaaba0b006447323`（`MainWindow` 0）、`ev_9690f76e4834cd8d270d20b7ded13c5acbb4cb36a1f6afd05a8cc58ccea9ac61`（`ElementalType` 0）、`ev_1805d5d953b301d972e1439c5bea832c338e32588ab4725aaa37232e915ce217`（`hostfxr` 7）、`ev_34401de312872e25c2211cf94401ed9ab6181c2915ee308e4a8911a832101caa`（`dll` 25）。
@@ -619,7 +650,23 @@ B = (byte)(64.0 * n)
   - `ev_00b0a974d5b4cbc24730065055a9384a84c4d2bd4231285cf02447541729578c` — `PageBattleMain` 逐类型 ILSpy 683 行（本次重读）。
   - `ev_74ad3e6b4d45cf037bfac48da26aa3bd53c8d68a84053edd7a6fbc514f7bdcd6` — `PageBattleMove` 逐类型 ILSpy 576 行（本次重读；`Loop` 的 `(num8 | flag5) & flag3 & flag2` 与 `SetPlayerSkills(puppetEntity2, ...)`）。
   - `ev_32ae3d1d1b88a9a1e1809929d60c4f6674bf5a6f19ba36d84becf92a65f9d0f1` — DLL `native_strings_find` literal `battle_flag` 0 条（数据段限制，托管字符串在 `.text`）。
-- 原版 CN-Fixed 源码树：`P:\TPDP + SoD Installers (with translation patch)\TPDP_SoD_CN_Final\TPDP-Battle-Helper.CN-Fixed-src\TPDP Battle Helper\`（`MainWindow.xaml`、`Views\PageBattleMain.xaml`、`Views\PageBattleMove.xaml`、`Views\PageOverworld.xaml`，只读参考；确认页面背景/侧栏宽度/对齐）
+- 原版 CN-Fixed 源码树：`TPDP-Battle-Helper.CN-Fixed-src\TPDP Battle Helper\`（`MainWindow.xaml`、`Views\PageBattleMain.xaml`、`Views\PageBattleMove.xaml`、`Views\PageOverworld.xaml`，只读参考；确认页面背景/侧栏宽度/对齐）
 - 原版数据文件：`Config/AppSettings.toml`、`Config/Puppets.xml`、`Config/Skills.xml`、`Resources/` 下 PNG、`Content/Map/Map*.png`
+
+### 10.1 本轮（§0.5）重新反编译证据
+
+- `ev_8c6ed93f946dd39e08d733c8268d75d5bd1d887a30cccc44aea21131750219e9` — `TPDP Battle Helper.exe` `native_strings_find` 54 条（`TPDP Battle Helper.dll` `0x140024180` 引用自 `0x14000f378`/`sub_14000f350`；`hostfxr.dll` `0x14001d0d0` 引用自 `sub_140001140`/`sub_14000e3a0`/`sub_14000ec60`/`sub_14000f6b0`；`hostfxr_main*` 引用自 `sub_14000f6b0`）
+- `ev_c3ade98785076edb8e3de9186f507b4f0792fb8111e58949d8a28796debd20e8` — Deep `native_function_pseudocode` `FUN_14000f350`（135 行）
+- `ev_f1223e7a10666c8b5536481bd06c56c169d3a2bae7ca1c58d5908cf74e1d7529` — Deep `native_function_pseudocode` `FUN_140001140`（85 行）
+- `ev_4d1a0a38533ac390abfc0274548699ca6df6979fe89a3ca2ebd5ab5042f65583` — Deep `native_function_pseudocode` `FUN_14000f6b0`（432 行）
+- `ev_5395e0022f4085f625eb1703f4f2742599f28e02c676f0975d370880ad65a065` — Deep `native_function_pseudocode` `FUN_14000ec60`（283 行）
+- `ev_d4c6b0b79b9ec2327425816ef290676187f8b1a10e0062c6e72a9aab5ffa722b` — Deep `native_function_pseudocode` `FUN_14000e3a0`（239 行）
+- `ev_e6995a4678adbb7dbb97e934a56ca3d2db3af2cc0b9d99bc19fe865ff345028a` — `TPDP Battle Helper.dll` `native_strings_find` 名称/设置/消息正则 0 条（数据段限制）
+- `ev_472372bcb00ec72204ea6106a10cdc31021207d89866a811717c0fc83b6b9169` — Deep `native_function_pseudocode` DLL 入口 `0x410A82`（`_CorExeMain()`）
+- `ev_aab316e707d399fde4f4836756aa10574397c74ed0323679a528e5c8d66754d4` — DLL `managed_members_list` 20 类型 / 122 方法 / 118 IL 体 / 226 字段
+- `ev_2c27d7d8ec017dfb5fcff7647f344f2543b248e068189261053158d3d693bdfd` — DLL 全量 ILSpy 2,562 行
+- `ev_38e60438ef773484b146fe2af16e6b83ce688d77941fc46a3748c8d3c477073b` — `PageBattleMain` 逐类型 ILSpy 683 行
+- `ev_cced5b72a77a4dc94c772c4bb8c8ed7a216acadb09efbb0b4ec9673e40c26718` — `PageBattleMove` 逐类型 ILSpy 576 行
+- `ev_bcfe036429828034969be3a6e2a784bd12e20b1a73af58ad722567e19386a437` — `PageOverworld` 逐类型 ILSpy 123 行
 
 重制版实现与单元测试：`app/src/data.rs`（属性表/分类/技能倍率/配置/刷新公式/统计公式）、`app/src/game.rs`（状态读取/页面规则/贴靠几何）、`app/src/win.rs`（Win32 窗口与内存）、`app/src/main.rs`（交互/自动跟随/自检）、`app/src/ui.rs`（侧栏绘制）。

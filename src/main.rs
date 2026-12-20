@@ -984,7 +984,15 @@ impl App {
                 .map(|d| d.snapshot())
                 .unwrap_or_default();
             if self.auto_follow {
-                self.page = self.snapshot.page();
+                let p = self.snapshot.page();
+                if p != self.page {
+                    self.page = p;
+                    // MainWindow.ScreenTransition (RVA 0x2704): on an actual
+                    // page change it resets LastRepositionTime = 0.0, so the
+                    // next Reposition runs immediately instead of waiting
+                    // for the 33 ms reposition throttle.
+                    self.last_reposition = 0.0;
+                }
             }
             self.refresh_display_cache();
             self.bound = Some(b);
@@ -1045,6 +1053,9 @@ impl App {
                     let p = self.snapshot.page();
                     if p != self.page {
                         self.page = p;
+                        // MainWindow.ScreenTransition (RVA 0x2704):
+                        // LastRepositionTime = 0.0 on page switch.
+                        self.last_reposition = 0.0;
                     }
                 }
             }

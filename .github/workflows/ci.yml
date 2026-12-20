@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master, main, cn-fixed]
+    branches: [master, main, cn-fixed, rust-rewrite]
   pull_request:
 
 jobs:
