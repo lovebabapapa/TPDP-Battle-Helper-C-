@@ -547,6 +547,8 @@ B = (byte)(64.0 * n)
 
 ## 9. 未确认 / 已知差异
 
+> **2026-12-20 实机更新**：在 `SoD-Extended-CN-Final.exe` ver1.103（汉化补丁，窗口模式）上实测，6 个内存地址读取、战斗面板与技能页数据、窗口贴靠跟随与技能倍率提示显示正常（见 README 截图）。下面各条里的「未实机验证 / 未在真实游戏窗口上复测」描述的是当时模拟窗口自检的验证边界；全屏、DPI 缩放、设置页与启动流程仍未在真实游戏上验证。
+
 1. **原版 XAML 像素排版**：`MainWindow.xaml` 等被编译为 BAML（嵌入 `TPDP Battle Helper.g.resources`，资源大小 12,794 B），BAML 本身仍未解码；C# 逻辑与页面代码比例来自 ILSpy 反编译（含 `InitializeComponent` 的 `Application.LoadComponent` 调用，RVA `0x2814` / VA `0x402814` 等）。本轮已直接只读原版源码树里的同名 XAML 文件（`TPDP_SoD_CN_Final\...\MainWindow.xaml`、`Views\PageBattleMain.xaml`、`Views\PageBattleMove.xaml`、`Views\PageOverworld.xaml`），确认了侧栏 160 宽、控件 Alignment、标签/条默认尺寸与技能图标贴边等布局事实；其余中文重制版样式仍为 `estimated`。原版运行时窗口在这台电脑上未能成功截图（capture 报告「The program didn't show a window to picture」），所以没有原版对比图，精确像素位置以代码/XAML 为准（`unk_c6b1157fa6d572f6`）。
 2. **原版窗口是否透明/置顶**：未能从反编译确认；重制版采用「保持自己在游戏窗口下方 + 左右侧栏可点击」的方案，不遮挡游戏中央画面（`estimated`）。
 3. **内存地址未实机复测**：6 个地址来自原版 `AppSettings.toml` 与 `GameHook` 默认值（`.cctor` RVA `0x2530`），并在原版 README 中声称对 `sod_extended.exe` 与 `SoD-Extended-CN-Final.exe` 有效；本次没有启动游戏验证。重制版已在 `--self-test` 中用 Win32 `OpenProcess`/`ReadProcessMemory` 对自身进程哨兵成功读取（见 `app/src/game.rs`）。

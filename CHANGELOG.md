@@ -2,6 +2,21 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/) 的简化形式。
 
+## [0.1.1] - 2026-12-20
+
+便携包与实机验证更新。
+
+### 新增
+
+- **Windows 便携包**：`tpdp-battle-helper-v0.1.1-windows-x64.zip` 随包提供程序运行所需的全部素材：`Config/AppSettings.toml`、`Config/Puppets.xml`、`Config/Skills.xml`、`Resources/`（属性/相克图标与 UI 贴图）与 `Content/Map/`（地图缩略图）。解压即用，不含个人设置 `Config/UserSettings.toml`。
+- **README 界面截图**：新增选择窗口界面、真实游戏战斗面板与技能倍率页三张截图。
+
+### 变更
+
+- 在真实游戏 `SoD-Extended-CN-Final.exe`（ver1.103 汉化补丁，窗口模式）上实测：6 个内存地址读取正常，战斗面板与技能页数据正常，窗口贴靠跟随与技能倍率提示正常显示。
+- README 补充便携包下载说明与素材许可范围说明；MECHANICS.md 补充实机验证边界说明。
+- 版本号 0.1.0 → 0.1.1。
+
 ## [0.1.0] - 2026-12-20
 
 首个公开的中文重制版（Rust + macroquad）。

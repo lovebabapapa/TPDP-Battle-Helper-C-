@@ -5,6 +5,14 @@
 
 > 开源仓库：<https://github.com/lovebabapapa/TPDP-Battle-Helper-C-> · 许可证：[MIT](LICENSE) · 更新日志：[CHANGELOG.md](CHANGELOG.md) · 贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)
 
+## 界面截图
+
+| 选择窗口界面 | 战斗面板（实机） | 技能倍率（实机） |
+| --- | --- | --- |
+| ![选择窗口界面](docs/screenshots/picker.png) | ![战斗面板](docs/screenshots/battle-main.png) | ![技能倍率](docs/screenshots/battle-move.png) |
+
+后两张是真实游戏窗口的实测截图：`TPDP Shard of Dreams ver1.103 (Translation Patch)`（`SoD-Extended-CN-Final.exe`，窗口模式），助手贴在游戏窗口两侧并随游戏自动切换页面。
+
 本重制版按需求做了三件事：
 
 1. **中文界面**：标题、按钮、状态、属性名、弱点分类、能力值名称、倍率说明、提示文字全部为中文；属性图标使用原版 CN-Fixed 的汉字图标。
@@ -25,6 +33,10 @@
    - 每次点击立即生效并自动保存到 `Config/UserSettings.toml`（不修改原版 `AppSettings.toml`）；全部为默认值（0、紧凑开启）时与原版贴合公式完全一致。
 
 ## 使用方法
+
+**直接使用（推荐）**：从 [Releases](https://github.com/lovebabapapa/TPDP-Battle-Helper-C-/releases/latest) 下载 `tpdp-battle-helper-v0.1.1-windows-x64.zip` 并解压到任意目录，运行 `tpdp-battle-helper.exe`。便携包已包含程序运行所需的全部素材（`Config/`、`Resources/`、`Content/Map/`），请保持它们与 exe 的相对位置不变。
+
+**从源码运行**：
 
 1. 启动汉化版游戏（`SoD-Extended-CN-Final.exe` 或 `sod_extended.exe`）并进入游戏。
 2. 运行本工具（`cargo run --release` 生成的 `tpdp-battle-helper.exe`，或直接 `cargo run`）。
@@ -76,6 +88,8 @@ cargo test             # 单元测试 + --self-test / 页面截图冒烟测试
 
 ### 公开仓库与原版素材
 
+> **Release 便携包已带齐素材**：`tpdp-battle-helper-v0.1.1-windows-x64.zip` 内含 exe 与 `Config/AppSettings.toml`、`Config/Puppets.xml`、`Config/Skills.xml`、`Resources/`、`Content/Map/`，解压即用（不含个人设置 `Config/UserSettings.toml`）。
+
 公开的 Git 仓库只包含代码、文档与构建配置；从原版助手/游戏复制来的素材（`Config/AppSettings.toml`、`Config/Puppets.xml`、`Config/Skills.xml`、`Resources/`、`Content/Map/`）被 `.gitignore` 排除，**不会提交到公开仓库**。克隆仓库后，请从你自己拥有的原版 `TPDP-Battle-Helper-CN-Fixed` 目录准备素材（三选一）：
 
 1. 运行准备脚本：
@@ -105,9 +119,9 @@ cargo test             # 单元测试 + --self-test / 页面截图冒烟测试
 - **不移动游戏窗口**：原版 `Init` 会用 `MoveWindow` 把游戏窗口移到 (0,0)；重制版只把自己的窗口贴到游戏旁边/下方，不改变游戏窗口。
 - **不自动扫描和自动退出**：原版每 3 秒自动按窗口标题匹配进程，并在检测到游戏退出后退出自己；重制版按需求改为手动匹配，游戏退出后自动解除绑定并回到窗口选择界面。
 - **原版 XAML 像素级排版**：原版窗口布局编译在 BAML 中（BAML 本身未解码），现依据 C# 反编译中的比例设置（0.6w、0.02h、0.2h、0.25w、0.45w 等）、PNG 原始尺寸，以及原版源码树中可读的同名 XAML 文件（主侧栏 160、控件对齐、标签/条默认尺寸、技能图标贴游戏侧对齐）还原；中文界面样式仍为 `estimated`。原版程序在本机未能成功截图对比（详见 `MECHANICS.md` §9）。
-- **内存地址未在本机实机验证**：6 个地址取自原版配置与原版 README；本次没有启动游戏验证。用 `--self-test` 可以确认进程打开和 `ReadProcessMemory` 功能正常；若你的游戏版本地址不同，改 `Config/AppSettings.toml` 即可。
-- **窗口跟随与尺寸修复（问题 1）**：旧构建查找助手自己的窗口时，误把 NVIDIA 驱动创建的隐藏 OpenGL 辅助窗口当成助手主窗口，导致真正可见的窗口从未被移动/缩放。现在只选择可见的助手主窗口；`--self-test` 用真实 Win32 模拟窗口验证了 960×760 跟随、改尺寸 1100×820（助手 1386×820）、关闭/重开自动跟随开关、1600×900 宽屏紧凑侧栏（560×900）和“不抢焦点”。未在真实游戏窗口上复测。
-- **技能倍率提示位置与窗口层级**：技能页的倍率提示文字改为靠近外边缘对齐（左栏左对齐、右栏右对齐），远离游戏画面；技能图标列本身仍按原版 XAML 贴游戏侧（左栏右对齐、右栏左对齐）。四个技能 id 任一为 0 时显示空白（按原版 `PageBattleMove.Loop` 门控），倍率图标按 `ReplaceEffectivenessImage` 的精确相等表匹配。普通贴合时助手由每次 33 ms 更新节拍检查可见窗口层级，并直接插到绑定游戏窗口的正下方（下一层）；其它窗口插入中间时自动贴回，不再沉到所有窗口最底（`HWND_BOTTOM`）；与自动跟随开关是否开启无关，稳态下只做查询、不做跨进程写入；宽屏/全屏的紧凑侧栏仍置顶显示但不抢焦点。`--self-test` 用两个真实模拟窗口验证：初始直接位于游戏窗口下一层、插入其它窗口打断后自动恢复。未在真实游戏窗口上复测。
+- **内存地址已在真实游戏上实测**：6 个地址取自原版配置与原版 README；在 `SoD-Extended-CN-Final.exe` ver1.103（汉化补丁，窗口模式）上实测，战斗面板（人形、属性、弱点、能力值）与技能页（技能、威力、SP、倍率）数据正常（见上方截图；野外地图页未单独截图）。`--self-test` 也确认了进程打开和 `ReadProcessMemory` 功能正常；若你的游戏版本地址不同，改 `Config/AppSettings.toml` 即可。
+- **窗口跟随与尺寸修复（问题 1）**：旧构建查找助手自己的窗口时，误把 NVIDIA 驱动创建的隐藏 OpenGL 辅助窗口当成助手主窗口，导致真正可见的窗口从未被移动/缩放。现在只选择可见的助手主窗口；`--self-test` 用真实 Win32 模拟窗口验证了 960×760 跟随、改尺寸 1100×820（助手 1386×820）、关闭/重开自动跟随开关、1600×900 宽屏紧凑侧栏（560×900）和“不抢焦点”。已在真实游戏窗口（`SoD-Extended-CN-Final.exe`，窗口模式）实测贴靠跟随（见上方截图）。
+- **技能倍率提示位置与窗口层级**：技能页的倍率提示文字改为靠近外边缘对齐（左栏左对齐、右栏右对齐），远离游戏画面；技能图标列本身仍按原版 XAML 贴游戏侧（左栏右对齐、右栏左对齐）。四个技能 id 任一为 0 时显示空白（按原版 `PageBattleMove.Loop` 门控），倍率图标按 `ReplaceEffectivenessImage` 的精确相等表匹配。普通贴合时助手由每次 33 ms 更新节拍检查可见窗口层级，并直接插到绑定游戏窗口的正下方（下一层）；其它窗口插入中间时自动贴回，不再沉到所有窗口最底（`HWND_BOTTOM`）；与自动跟随开关是否开启无关，稳态下只做查询、不做跨进程写入；宽屏/全屏的紧凑侧栏仍置顶显示但不抢焦点。`--self-test` 用两个真实模拟窗口验证：初始直接位于游戏窗口下一层、插入其它窗口打断后自动恢复。已在真实游戏窗口（窗口模式）实测（见上方截图）。
 - **进入战斗防卡死（问题 2）**：游戏窗口位置、最小化状态、进程存活和 6 个内存地址的读取全部移到后台工作线程（33 ms 轮询），绘制线程只读线程通道快照；不再每帧拿游戏窗口句柄做层级调整，也不在绘制线程直接等待游戏进程；恢复最小化不抢焦点；战斗页不再按 `map_id` 加载地图纹理。自检中连续切换战斗状态 90 次界面未阻塞。旧版卡死的确切触发点未能在真实游戏中复现，请在真实游戏里确认。
 - **人形/技能名称**保留 `Puppets.xml` / `Skills.xml` 中的英文/日文原文；其余界面文字均为中文。
 - **不注入、不修改游戏**：只做 `OpenProcess` + `ReadProcessMemory` 和窗口位置跟随；不需要管理员权限（除非游戏以更高权限运行导致无法打开进程）。
@@ -124,12 +138,12 @@ cargo test             # 单元测试 + --self-test / 页面截图冒烟测试
 - [`scripts/prepare-assets.ps1`](scripts/prepare-assets.ps1)：从本地原版目录复制素材的准备脚本（纯 ASCII，Windows PowerShell）。
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：Windows 持续集成构建与测试。
 - `src/main.rs`：界面、交互、自检/截图流程；`src/win.rs`：Win32 窗口与内存；`src/data.rs`：属性表、XML 数据与配置解析；`src/game.rs`：状态读取/页面规则/贴靠几何；`src/ui.rs`：侧栏与绘制。
-- 原始项目与汉化说明见原版目录 `README.md`；原版素材的版权归其各自权利人所有，本重制版不包含这些素材。
+- 原始项目与汉化说明见原版目录 `README.md`；原版素材的版权归其各自权利人所有，不包含在 MIT 许可证范围内（公开 Git 仓库不提交素材，Release 便携包中随包提供）。
 
 ## 开源与贡献
 
-- **许可证**：[MIT](LICENSE)。本重制版的 Rust 代码与文档以 MIT 许可证发布；原版游戏与助手素材的权利仍归其各自权利人所有，不包含在公开仓库与 MIT 许可证范围内。
+- **许可证**：[MIT](LICENSE)。本重制版的 Rust 代码与文档以 MIT 许可证发布；原版游戏与助手素材的权利仍归其各自权利人所有，不包含在 MIT 许可证范围内。
 - **仓库地址**：<https://github.com/lovebabapapa/TPDP-Battle-Helper-C->
 - **参与贡献**：欢迎提交 Issue 与 Pull Request，请先阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
-- **素材政策**：请勿在 Issue、PR 或提交中上传原版游戏数据、地图、属性图标或完整安装包；需要素材时请从你自己拥有的原版文件本地准备。
+- **素材政策**：请勿在 Issue、PR 或提交中上传原版游戏数据、地图、属性图标或完整安装包；Release 便携包中的素材仅随发行包提供。从源码构建需要素材时，请从你自己拥有的原版文件本地准备。
 - **上游参考**：原项目 [amobiusv/TPDP-Battle-Helper-C-](https://github.com/amobiusv/TPDP-Battle-Helper-C-) 与汉化分支 [lovebabapapa/TPDP-Battle-Helper-C-](https://github.com/lovebabapapa/TPDP-Battle-Helper-C-)。
