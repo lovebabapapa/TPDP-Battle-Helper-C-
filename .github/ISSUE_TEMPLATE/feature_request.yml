@@ -1,0 +1,30 @@
+name: 功能建议
+description: 提出新功能或改进建议
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议的做法
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及部分
+      options:
+        - 中文界面
+        - 手动匹配游戏窗口
+        - 自动跟随开关
+        - 从工具启动游戏
+        - 位置与缩进设置
+        - 战斗/技能/野外面板
+        - 其他
+    validations:
+      required: true

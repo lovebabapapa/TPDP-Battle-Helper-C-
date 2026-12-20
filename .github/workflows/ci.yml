@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, cn-fixed]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build (release)
+        run: cargo build --release --locked
+
+      - name: Check whether original assets are present
+        id: assets
+        shell: pwsh
+        run: |
+          if (Test-Path "Config/Puppets.xml") {
+            "present=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "present=false" >> $env:GITHUB_OUTPUT
+            Write-Host "Original game/helper assets are not committed to this repository; skipping asset-dependent tests."
+          }
+
+      - name: Test (release)
+        if: steps.assets.outputs.present == 'true'
+        run: cargo test --release --locked

@@ -1,0 +1,53 @@
+name: 问题反馈
+description: 报告程序崩溃、显示异常或绑定/跟随问题
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请先确认你使用的是本仓库的最新构建，并已从自己拥有的原版助手中准备好素材。
+        请勿上传原版游戏数据、地图、图标或完整安装包。
+  - type: input
+    id: game-version
+    attributes:
+      label: 游戏版本与主程序
+      placeholder: 例如 4.0 人工汉化版 / SoD-Extended-CN-Final.exe
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本与显示缩放
+      placeholder: 例如 Windows 11 23H2，125% 缩放
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 请描述界面表现、错误提示或卡住的位置
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 启动游戏并进入战斗
+        2. 打开助手并手动绑定游戏窗口
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 截图或自检结果
+      description: 可附界面截图，或运行 `--self-test` 后得到的 JSON 内容（请先删除个人路径）
+    validations:
+      required: false

@@ -1,0 +1,30 @@
+# Rust build output
+/target/
+**/*.rs.bk
+
+# Local test output and screenshots
+/shots/
+/checks/
+*.pdb
+
+# Machine-specific user settings (remembered game directory, offsets, indents)
+/Config/UserSettings.toml
+
+# Original game/helper assets are NOT part of the public repository.
+# Copy them locally from a copy of the helper/game you own:
+#   scripts/prepare-assets.ps1 -Source <original helper folder>
+# or set TPDP_HELPER_SRC to that folder before running cargo build.
+/Resources/
+/Content/
+/assets-source/
+/Config/AppSettings.toml
+/Config/Puppets.xml
+/Config/Skills.xml
+
+# Scratch / editor files
+/_tmpcast/
+/.idea/
+/.vscode/
+*.log
+Thumbs.db
+desktop.ini
